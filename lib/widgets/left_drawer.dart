@@ -75,7 +75,11 @@ class LeftDrawer extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.school_outlined),
             title: const Text('Add Education'),
-            onTap: () => _openPage(context, const EducationFormPage()),
+            onTap: () => _openPage(
+              context,
+              const EducationFormPage(),
+              requiresLogin: true,
+            ),
           ),
           ListTile(
             leading: Icon(isLoggedIn ? Icons.logout : Icons.login),

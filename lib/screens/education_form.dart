@@ -1,5 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class EducationFormPage extends StatefulWidget {
   const EducationFormPage({super.key});
@@ -16,6 +22,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
   final _startYear = TextEditingController();
   final _endYear = TextEditingController();
   bool _isCurrent = false;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -102,8 +109,8 @@ class _EducationFormPageState extends State<EducationFormPage> {
                     ],
                     const SizedBox(height: 20),
                     FilledButton(
-                      onPressed: _showSummary,
-                      child: const Text('Simpan'),
+                      onPressed: _isSubmitting ? null : _submit,
+                      child: Text(_isSubmitting ? 'Menyimpan…' : 'Simpan'),
                     ),
                   ],
                 ),
@@ -153,42 +160,58 @@ class _EducationFormPageState extends State<EducationFormPage> {
     return null;
   }
 
-  void _showSummary() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (_isSubmitting || !_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
-    final summary = {
-      'Institusi': _institution.text.trim(),
-      'Jenjang / Program Studi': _degree.text.trim(),
-      'Deskripsi': _description.text.trim(),
-      'Tahun Masuk': _startYear.text.trim(),
-      'Tahun Selesai': _isCurrent ? 'Belum selesai' : _endYear.text.trim(),
-      'Masih menempuh pendidikan': _isCurrent ? 'Ya' : 'Tidak',
-    };
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Ringkasan Edukasi'),
-        scrollable: true,
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final entry in summary.entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text('${entry.key}: ${entry.value}'),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Tutup'),
-          ),
-        ],
-      ),
+    final auth = context.read<AuthState>();
+    final api = context.read<ApiClient>();
+    final education = Education(
+      institution: _institution.text.trim(),
+      degree: _degree.text.trim(),
+      description: _description.text.trim(),
+      yearStarted: int.parse(_startYear.text.trim()),
+      yearEnded: _isCurrent ? null : int.parse(_endYear.text.trim()),
+      isCurrent: _isCurrent,
     );
+
+    String? token;
+    setState(() => _isSubmitting = true);
+    try {
+      if (!await ensureLoggedIn(context) || !mounted) return;
+      token = auth.token;
+      if (token == null) return;
+
+      await api.createEducation(education, token: token);
+      if (!mounted) return;
+
+      _showMessage('Edukasi berhasil ditambahkan.');
+      Navigator.of(context).pushReplacement<void, void>(
+        MaterialPageRoute<void>(builder: (_) => const EducationListScreen()),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      if (error.statusCode == 401 && token != null) {
+        auth.clearSession(token);
+        _showMessage('Sesi berakhir. Login ulang untuk menyimpan edukasi.');
+        await ensureLoggedIn(context);
+        return;
+      }
+      _showMessage(switch (error.statusCode) {
+        400 => 'Data edukasi ditolak. Periksa kembali isian formulir.',
+        403 => 'Hanya pemilik portofolio yang dapat menambahkan edukasi.',
+        _ => 'Edukasi gagal disimpan (HTTP ${error.statusCode}).',
+      });
+    } catch (_) {
+      if (mounted) _showMessage('Edukasi gagal disimpan. Periksa koneksi.');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), showCloseIcon: true));
   }
 }

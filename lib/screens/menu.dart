@@ -52,7 +52,11 @@ class MyHomePage extends StatelessWidget {
         'Tambah Edukasi',
         Icons.school_outlined,
         const Color(0xFF6A1B9A),
-        onTap: () => _openPage(context, const EducationFormPage()),
+        onTap: () async {
+          if (await ensureLoggedIn(context) && context.mounted) {
+            _openPage(context, const EducationFormPage());
+          }
+        },
       ),
     ];
 
