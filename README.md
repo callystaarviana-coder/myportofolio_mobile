@@ -2,6 +2,8 @@
 
 # MyPortfolio Mobile
 
+[![CI](https://github.com/callystaarviana-coder/myportofolio_mobile/actions/workflows/main.yaml/badge.svg?branch=main&event=push)](https://github.com/callystaarviana-coder/myportofolio_mobile/actions/workflows/main.yaml)
+
 MyPortfolio Mobile adalah aplikasi Flutter untuk portofolio pribadi PBP. Halaman utama menampilkan identitas pemilik dan empat kartu aksi. Kartu Tambah Proyek dan Tambah Edukasi membuka formulir masing-masing. Kedua formulir dapat diakses dari drawer.
 
 ## Setup
