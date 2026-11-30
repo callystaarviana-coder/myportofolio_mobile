@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
@@ -65,6 +66,11 @@ class LeftDrawer extends StatelessWidget {
               const ProjectFormPage(),
               requiresLogin: true,
             ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.school_outlined),
+            title: const Text('Lihat Edukasi'),
+            onTap: () => _openPage(context, const EducationListScreen()),
           ),
           ListTile(
             leading: const Icon(Icons.school_outlined),

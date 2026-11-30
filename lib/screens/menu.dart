@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
@@ -40,6 +41,12 @@ class MyHomePage extends StatelessWidget {
         onTap: isLoggedIn
             ? () => logoutWithFeedback(context)
             : () => _openPage(context, const LoginScreen()),
+      ),
+      ItemHomepage(
+        'Lihat Edukasi',
+        Icons.school_outlined,
+        const Color(0xFF00695C),
+        onTap: () => _openPage(context, const EducationListScreen()),
       ),
       ItemHomepage(
         'Tambah Edukasi',
