@@ -8,14 +8,63 @@ MyPortfolio Mobile adalah aplikasi Flutter untuk portofolio pribadi PBP. Halaman
 
 ## Setup
 
-Siapkan Flutter SDK dengan Dart yang memenuhi batas versi di `pubspec.yaml` (`^3.13.7`). Untuk menjalankan aplikasi di Chrome, jalankan perintah berikut dari direktori yang berisi `pubspec.yaml`.
+### Dependensi Flutter
+
+Siapkan Flutter SDK dengan Dart yang memenuhi versi di `pubspec.yaml` (`^3.13.7`). Dari direktori yang berisi `pubspec.yaml`, pasang dependensi dan buat serializer JSON.
 
 ```bash
 flutter pub get
-flutter run -d chrome
+dart run build_runner build
 ```
 
-Untuk menjalankan aplikasi di emulator atau perangkat Android yang terhubung, gunakan `flutter run`. Jalankan pemeriksaan kode dan tes dari direktori yang sama.
+### Backend Django
+
+Untuk pengujian lokal, gunakan cabang `master` yang memuat perubahan autentikasi token di commit `529fa06`. [Repositori backend Django](https://github.com/callystaarviana-coder/myportofolio/tree/master)
+
+Dari direktori Django yang berisi `manage.py`, jalankan perintah berikut. Akun superuser lokal digunakan untuk menguji penambahan entri Edukasi.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+### Jalankan Flutter
+
+Biarkan Django berjalan, lalu buka terminal di repo Flutter. `API_BASE_URL` diisi dengan alamat dasar server. `ApiClient` sudah menambahkan path seperti `/api/v1/education/`.
+
+**Chrome dengan backend lokal**
+
+```bash
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+```
+
+**Emulator Android dengan backend lokal**
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+```
+
+**Android dengan backend PWS**
+
+Jalankan perintah ini setelah endpoint Education dan autentikasi token tersedia di PWS. Gunakan backend lokal selama endpoint PWS masih mengembalikan `404`. [API Education di PWS](https://callysta-arviana-myportofolio.pws.cs.ui.ac.id/api/v1/education/)
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://callysta-arviana-myportofolio.pws.cs.ui.ac.id
+```
+
+APK dari GitHub Actions memakai variabel repositori `API_BASE_URL` jika tersedia. Nilai bawaannya adalah `http://10.0.2.2:8000` untuk emulator dengan Django lokal.
+
+### Verifikasi integrasi
+
+1. Buka **Lihat Edukasi** sebelum login, lalu ketuk salah satu entri untuk melihat detailnya.
+2. Buka **Tambah Edukasi**, login dengan akun superuser untuk server yang digunakan, lalu isi formulir dan tekan **Simpan**.
+3. Periksa bahwa entri baru tampil di **Daftar Edukasi** dan di respons endpoint `/api/v1/education/` pada server yang sama.
+
+Jalankan pemeriksaan kode dan tes dari repo Flutter.
 
 ```bash
 flutter analyze
@@ -83,6 +132,29 @@ Saya mengerjakan kode formulir, navigasi, dan widget test sendiri. Saya mengguna
 Keterbatasan dan perbaikan
 
 Saat menempelkan draf awal, saya sempat menyimpan formulir langsung di lib/, lalu melihat error import di editor. Setelah saya laporkan, Codex membantu mengidentifikasi penyebabnya. Saya sendiri yang memindahkan formulir ke lib/screens/ dan memulihkan konfigurasi paket Flutter. Saat audit, Codex membantu menemukan salinan duplikat yang tersisa, dan saya menghapusnya sebelum commit navigasi. Kode saya periksa dengan flutter analyze dan widget test di Flutter serta Chrome, dan Codex membantu meninjau hasilnya. Pengujian papan ketik memakai simulasi ukuran layar dan ruang papan ketik.
+
+### Assignment 9
+
+1. Saya pakai model Education supaya widget cukup mengurus isian form. Model yang menyiapkan JSON untuk dikirim. Dengan @JsonSerializable(fieldRename: FieldRename.snake), yearStarted di Dart berubah jadi year_started di JSON. Kalau saya bikin map sendiri dan kirim yearStarted, Django bisa menolak data dengan status 400 karena menganggap tahun masuk belum dikirim. @JsonKey(includeToJson: false) bikin id hanya dibaca dari respons. Saat menambah data, Django yang menentukan id baru.
+
+2. Di Daftar Edukasi, saya buat Future di initState() dan pakai Future yang sama di FutureBuilder. Kalau GET ditaruh di build(), request bisa terkirim lagi setiap kali tampilan dibangun ulang. Daftar baru dimuat ulang saat saya menekan Retry atau menarik layar untuk refresh. [Dokumentasi FutureBuilder](https://api.flutter.dev/flutter/widgets/FutureBuilder-class.html)
+
+   ApiException menyimpan status HTTP saat request gagal. Di daftar, FutureBuilder bisa membedakan data kosong dan error yang perlu tombol Retry. Di form, status 401 dipakai untuk menghapus sesi dan meminta login ulang. Kalau ApiClient cuma mengembalikan null, status itu hilang.
+
+3. Di web, browser mengirim cookie sessionid setelah login. SessionAuthentication memakai sesi itu untuk mengenali pengguna. Saat form web mengirim POST, Django juga memeriksa token CSRF. Flutter pakai TokenAuthentication karena aplikasi bisa membawa token langsung di request. Token dari login disimpan di AuthState, lalu ApiClient mengirimnya lewat header Authorization saat menyimpan Edukasi. SessionAuthentication tetap aktif karena halaman web Django masih memakai sesi dari browser. [Tutorial 10 PBP](https://pbp.cs.ui.ac.id/tutorial/tutorial-10.html)
+
+4. Job build memakai very_good_workflows untuk memasang dependensi dan menjalankan build_runner. Setelah itu, CI mengecek format Dart, menjalankan flutter analyze, dan menjalankan tes beserta coverage. Ambang coverage diatur ke 0% dan file hasil generator dikecualikan dari hitungannya. [Workflow Very Good](https://github.com/VeryGoodOpenSource/very_good_workflows/blob/v2/.github/workflows/flutter_package.yml)
+
+   Job build_apk baru jalan setelah build lulus. Tugasnya membuat APK release dan mengunggahnya sebagai app-release-apk. Saya bisa lihat bedanya di Actions waktu tes Dart sudah lulus dan Gradle masih gagal membuat APK. [Run GitHub Actions](https://github.com/callystaarviana-coder/myportofolio_mobile/actions/runs/46452222638)
+
+   File \*.g.dart masuk .gitignore karena bisa dibuat ulang dari model. Kalau file itu ikut di-commit, isinya bisa ketinggalan saat model berubah. Kedua job menjalankan build_runner supaya file serializer tersedia waktu dipakai untuk analisis, tes, dan build APK.
+
+#### AI disclosure Tugas 9
+
+Saya pakai OpenAI Codex untuk bantu menjelaskan materi mengerjakan Tugas 9.  Codex membantu menjelaskan materi dan cara membuat model JSON, menghubungkan API Edukasi di Django ke Flutter, membuat layar daftar dan detail, menghubungkan form ke API dengan token, dan menulis tesnya. 
+
+Saya menentukan urutan pengerjaan dan melakukan commit serta push sendiri.  Setelah perbaikannya saya push, run GitHub dicek lagi sampai kedua job lulus dan artefak APK muncul. Saat dicek, endpoint PWS mengembalikan 404, jadi README juga menjelaskan cara menguji aplikasi dengan Django lokal.
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.
@@ -96,3 +168,5 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+## 
